@@ -14,6 +14,7 @@ dotenv.config();
 connectDB();
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Middlewares
 const allowedOrigins = [
@@ -22,15 +23,17 @@ const allowedOrigins = [
   'http://127.0.0.1:5173',
 ].filter(Boolean);
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
+app.use(cors((req, callback) => {
+  const origin = req.header('Origin');
+  const host = req.header('Host');
+  const isSameHost = host && (origin === `https://${host}` || origin === `http://${host}`);
+  const isAllowed =
+    !origin ||
+    isSameHost ||
+    allowedOrigins.includes(origin) ||
+    process.env.NODE_ENV !== 'production';
+
+  callback(null, { origin: isAllowed, credentials: true });
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
